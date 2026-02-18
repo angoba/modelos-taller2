@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard — Modelos Lineales (Punto 3) | Bike Sharing (day.csv)</title>
+
+  <style>
+    :root{
+      --bg: #ffffff;
+      --surface: #fbfbfd;
+      --panel: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #1f3a8a;   /* azul académico */
+      --accent2:#0ea5e9;   /* celeste */
+      --shadow: 0 10px 30px rgba(17, 24, 39, 0.08);
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(31,58,138,.12), transparent 60%),
+        radial-gradient(900px 500px at 90% 0%, rgba(14,165,233,.10), transparent 55%),
+        linear-gradient(180deg, #ffffff 0%, #ffffff 35%, #f9fafb 100%);
+    }
+
+    /* Header */
+    .topbar{
+      position: sticky;
+      top:0;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+      background: rgba(255,255,255,0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .wrap{
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 18px 0 18px;
+    }
+    .header{
+      display:flex;
+      gap:16px;
+      align-items:flex-start;
+      justify-content: space-between;
+      padding-bottom: 14px;
+    }
+    .title{
+      display:flex;
+      flex-direction: column;
+      gap:6px;
+    }
+    .title h1{
+      margin:0;
+      font-size: 20px;
+      letter-spacing: 0.2px;
+    }
+    .subtitle{
+      margin:0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.35;
+    }
+    .badges{
+      display:flex;
+      flex-wrap: wrap;
+      gap:8px;
+      justify-content:flex-end;
+    }
+    .badge{
+      border:1px solid var(--border);
+      background: rgba(255,255,255,0.85);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge strong{ color: var(--accent); font-weight: 600; }
+
+    /* Tabs */
+    .tabs{
+      display:flex;
+      gap:8px;
+      padding: 0 0 12px 0;
+      overflow:auto;
+    }
+    .tab-btn{
+      appearance:none;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,0.7);
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor:pointer;
+      transition: all .15s ease;
+      white-space: nowrap;
+    }
+    .tab-btn:hover{ border-color: #d1d5db; color: var(--text); }
+    .tab-btn[aria-selected="true"]{
+      background: linear-gradient(90deg, rgba(31,58,138,0.12), rgba(14,165,233,0.10));
+      border-color: rgba(31,58,138,0.30);
+      color: var(--accent);
+      box-shadow: 0 6px 18px rgba(31,58,138,0.10);
+    }
+
+    /* Content panels */
+    .content{
+      max-width: 1200px;
+      margin: 18px auto 40px auto;
+      padding: 0 18px;
+    }
+    .panel{
+      display:none;
+      background: var(--panel);
+      border:1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .panel.active{ display:block; }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px){
+      .grid{ grid-template-columns: 1fr; }
+      .header{ flex-direction: column; }
+      .badges{ justify-content: flex-start; }
+    }
+
+    .card{
+      border:1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      padding: 14px;
+    }
+    .card h3{
+      margin:0 0 10px 0;
+      font-size: 14px;
+      color: var(--accent);
+    }
+    p{ margin: 0 0 10px 0; line-height: 1.55; }
+    ul{ margin: 8px 0 0 18px; color: var(--text); }
+    li{ margin: 6px 0; }
+
+    .kpi{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap:10px;
+    }
+    .kpi .k{
+      background: #fff;
+      border:1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .k .label{ font-size: 12px; color: var(--muted); }
+    .k .value{ margin-top: 4px; font-size: 16px; font-weight: 700; color: var(--text); }
+
+    /* Code block */
+    pre{
+      margin:0;
+      padding: 14px;
+      background:#0b1220;
+      color:#e5e7eb;
+      border-radius: 14px;
+      overflow:auto;
+      border: 1px solid rgba(255,255,255,0.08);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .hint{
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    /* Subtabs */
+    .subtabs{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      margin: 6px 0 14px 0;
+    }
+    .subtab-btn{
+      appearance:none;
+      border:1px solid var(--border);
+      background:#fff;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      color: var(--muted);
+      cursor:pointer;
+    }
+    .subtab-btn[aria-selected="true"]{
+      color: var(--accent);
+      border-color: rgba(31,58,138,0.30);
+      background: rgba(31,58,138,0.08);
+      font-weight: 600;
+    }
+    .subpanel{ display:none; }
+    .subpanel.active{ display:block; }
+
+    /* Images + Lightbox */
+    figure{ margin:0; }
+    .img-wrap{
+      border:1px solid var(--border);
+      background:#fff;
+      border-radius: 14px;
+      padding: 10px;
+    }
+    .img-wrap img{
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      cursor: zoom-in;
+      display:block;
+    }
+    figcaption{
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .modal{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      display:none;
+      z-index: 999;
+      padding: 18px;
+    }
+    .modal.open{ display:flex; align-items:center; justify-content:center; }
+    .modal-content{
+      width: min(1100px, 100%);
+      background: #0b1220;
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 18px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.40);
+      overflow:hidden;
+    }
+    .modal-bar{
+      display:flex;
+      justify-content: space-between;
+      align-items:center;
+      padding: 10px 12px;
+      color:#e5e7eb;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+    }
+    .modal-bar .left{ opacity:0.9; }
+    .modal-bar button{
+      appearance:none;
+      border:1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      color:#e5e7eb;
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor:pointer;
+    }
+    .modal-body{
+      padding: 12px;
+      background: #0b1220;
+    }
+    .modal-body img{
+      width: 100%;
+      height:auto;
+      display:block;
+      border-radius: 12px;
+      cursor: zoom-out;
+    }
+
+    /* Footer note */
+    .footer-note{
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    a{ color: var(--accent2); text-decoration: none; }
+    a:hover{ text-decoration: underline; }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="wrap">
+      <div class="header">
+        <div class="title">
+          <h1>Modelos Lineales — Punto 3</h1>
+          <p class="subtitle">
+            Dataset <strong>Bike Sharing (day.csv)</strong> · Variable respuesta <strong>y = cnt</strong> · Variable explicativa <strong>x = temp</strong> (normalizada)
+          </p>
+        </div>
+        <div class="badges">
+          <div class="badge"><strong>Modelo</strong> y = β₀ + β₁x + ε</div>
+          <div class="badge"><strong>Estimación</strong> OLS / MCO</div>
+        </div>
+      </div>
+
+      <!-- Tabs principales -->
+      <nav class="tabs" role="tablist" aria-label="Secciones">
+        <button class="tab-btn" role="tab" aria-selected="true"  data-tab="tab-db">Base de datos</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-code">Código R</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-results">Variables</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-plots">Gráficos</button>
+      </nav>
+    </div>
+  </div>
+
+  <main class="content">
+    <!-- ===================================================== -->
+    <!-- TAB 1: BASE DE DATOS -->
+    <!-- ===================================================== -->
+    <section id="tab-db" class="panel active" role="tabpanel" aria-label="Base de datos">
+      <div class="grid">
+        <div class="card">
+          <h3>¿Qué es el dataset?</h3>
+          <p>
+            <!-- TODO: Ajusta el texto a tu estilo -->
+            Este ejercicio utiliza el dataset <em>Bike Sharing</em> (archivo <strong>day.csv</strong>), que contiene
+            registros <strong>diarios</strong> de alquiler de bicicletas para un sistema de bicicletas compartidas.
+            La variable <strong>cnt</strong> representa la demanda total diaria.
+          </p>
+          <p>
+            <!-- TODO: Fuente / referencia -->
+            Fuente: Kaggle: Bike Sharing Dataset.
+          </p>
+
+          <h3 style="margin-top:14px;">Partes del jercicio</h3>
+          <ul>
+            <li>Se selecciona una variable respuesta <strong>y</strong> y una explicativa <strong>x</strong>.</li>
+            <li>Se construye la matriz de diseño <strong>X</strong>.</li>
+            <li>Se estima <strong>β̂</strong> por OLS/MCO y se calcula <strong>ŷ</strong> y residuos <strong>e</strong>.</li>
+            <li>Se verifica ortogonalidad <strong>X′e ≈ 0</strong> y evalúa el ajuste con métricas y gráficos.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Resumen del dataset</h3>
+          <div class="kpi">
+            <div class="k">
+              <div class="label">Frecuencia</div>
+              <div class="value">Diaria (day.csv)</div>
+            </div>
+            <div class="k">
+              <div class="label">Observaciones</div>
+              <div class="value">731 (aprox.)</div>
+            </div>
+            <div class="k">
+              <div class="label">Respuesta (y)</div>
+              <div class="value">cnt</div>
+            </div>
+            <div class="k">
+              <div class="label">Explicativa (x)</div>
+              <div class="value">temp</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 2: CÓDIGO R + EXPLICACIÓN -->
+    <!-- ===================================================== -->
+    <section id="tab-code" class="panel" role="tabpanel" aria-label="Código R">
+      <div class="grid">
+        <div class="card">
+          <h3>Estructura del script</h3>
+          <p>
+            
+            El script se organiza por partes: carga de datos, definición de variables, construcción de la matriz X,
+            estimación OLS, cálculo de ajustados y residuos, verificación de ortogonalidad, métricas y gráficos.
+            <section class="card">
+
+
+  <h4>Librería y datos</h4>
+  <ul>
+    <li><code>library(readr)</code>: habilita funciones para leer CSV de forma eficiente.</li>
+    <li><code>day &lt;- read_csv("day.csv", show_col_types = FALSE)</code>: carga la base <code>day.csv</code> en el data frame <code>day</code>.</li>
+  </ul>
+
+  <h4>Definimos variables y tamaño muestral</h4>
+  <ul>
+    <li><code>y &lt;- day$cnt</code>: define la variable respuesta (demanda total diaria).</li>
+    <li><code>x &lt;- day$temp</code>: define la variable explicativa (temperatura reescalada en el dataset).</li>
+    <li><code>n &lt;- length(y)</code>: guarda el número de observaciones para construir la matriz.</li>
+  </ul>
+
+  <h4>Matriz de diseño</h4>
+  <ul>
+    <li><code>X &lt;- cbind(Intercepto = rep(1, n), temp = x)</code>: crea la matriz <code>X</code> con dos columnas:
+      una de unos (intercepto) y la columna <code>temp</code>.</li>
+    <li><code>head(X)</code>: muestra las primeras filas para verificar que la estructura de <code>X</code> es correcta.</li>
+  </ul>
+
+  <h4>Estimación OLS / MCO</h4>
+  <ul>
+    <li><code>beta_hat &lt;- solve(crossprod(X), crossprod(X, y))</code>:
+      calcula <code>β̂ = (X′X)⁻¹ X′y</code> usando productos cruzados (<code>crossprod</code>) para mayor estabilidad numérica.</li>
+    <li><code>beta0 &lt;- beta_hat[1]</code>: extrae el intercepto estimado <code>β̂0</code>.</li>
+    <li><code>beta1 &lt;- beta_hat[2]</code>: extrae la pendiente estimada <code>β̂1</code>.</li>
+  </ul>
+
+  <h4>6) Valores ajustados y residuos</h4>
+  <ul>
+    <li><code>y_hat &lt;- as.vector(X %*% beta_hat)</code>: calcula <code>ŷ = Xβ̂</code> (predicciones del modelo).</li>
+    <li><code>e &lt;- y - y_hat</code>: calcula los residuos <code>e = y − ŷ</c_
+
+          </p>
+          <ul>
+            <li><strong>Entrada</strong>: <code>day.csv</code></li>
+            <li><strong>Salida</strong>: coeficientes β̂, métricas (R², RMSE), residuos, y gráficos PNG</li>
+          </ul>
+
+          <p class="footer-note">
+            
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Código R</h3>
+          <p class="hint"></p>
+          <pre><code>
+
+# Ejemplo:
+# Punto 3 - Regresión lineal simple
+# y = cnt (demanda total diaria)
+# x = temp (temperatura normalizada)
+# Modelo: y = beta0 + beta1 * x + e
+
+library(readr)
+
+day <- read_csv("day.csv", show_col_types = FALSE)
+
+y <- day$cnt
+x <- day$temp
+n <- length(y)
+
+X <- cbind(Intercepto = rep(1, n), temp = x)
+
+head(X)
+
+beta_hat <- solve(crossprod(X), crossprod(X, y))
+beta0 <- beta_hat[1]
+beta1 <- beta_hat[2]
+
+y_hat <- as.vector(X %*% beta_hat)
+e <- y - y_hat
+
+Xe <- t(X) %*% e
+cat("\n--- Verificación de ortogonalidad (X' e) ---\n")
+print(round(Xe, 6))
+
+SSE <- sum(e^2)
+SST <- sum( (y - mean(y))^2 )
+R2  <- 1 - SSE / SST
+RMSE <- sqrt(mean(e^2))
+
+cat("\n--- Resultados OLS ---\n")
+cat("beta0 (Intercepto):", beta0, "\n")
+cat("beta1 (temp):", beta1, "\n")
+cat("R^2:", R2, "\n")
+cat("RMSE:", RMSE, "\n")
+
+# Gráficos
+# (A) y vs x con recta ajustada
+png("01_dispersion_y_vs_temp.png", width = 900, height = 600)
+plot(x, y,
+     main = "Demanda diaria (cnt) vs Temperatura (temp normalizada)",
+     xlab = "temp (normalizada)",
+     ylab = "cnt (alquileres diarios)")
+abline(a = beta0, b = beta1, lwd = 2)
+dev.off()
+
+# (B) Residuos vs x
+png("02_residuos_vs_temp.png", width = 900, height = 600)
+plot(x, e,
+     main = "Residuos vs Temperatura",
+     xlab = "temp (normalizada)",
+     ylab = "residuos (e)")
+abline(h = 0, lwd = 2)
+dev.off()
+
+          </code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 3: VARIABLES, MATRIZ X, OLS, RESIDUOS, MÉTRICAS -->
+    <!-- ===================================================== -->
+    <section id="tab-results" class="panel" role="tabpanel" aria-label="Variables">
+      <div class="grid">
+        <div class="card">
+          <h3>Variables del ejercicio</h3>
+          <p><strong>Respuesta:</strong> y = cnt (demanda total diaria)</p>
+          <p><strong>Explicativa:</strong> x = temp (temperatura normalizada)</p>
+          <p><strong>Modelo:</strong> y = β₀ + β₁x + ε</p>
+
+          <h3 style="margin-top:14px;">Matriz de diseño</h3>
+          <pre><code>
+X <- cbind(Intercepto = rep(1, n), temp = x)
+          </code></pre>
+
+          <h3 style="margin-top:14px;">Estimación OLS</h3>
+          <p>
+            Estimamos β̂ con la fórmula: <strong>β̂ = (X′X)⁻¹X′y</strong>.
+          </p>
+          <pre><code>
+beta_hat <- solve(crossprod(X), crossprod(X, y))
+beta0 <- beta_hat[1]
+beta1 <- beta_hat[2]
+          </code></pre>
+        </div>
+
+        <div class="card">
+          <h3>Resultados</h3>
+
+          <div class="kpi">
+            <div class="k">
+              <div class="label">β̂₀ (Intercepto)</div>
+              <div class="value" id="kpi-b0">1214.642</div>
+            </div>
+            <div class="k">
+              <div class="label">β̂₁ (temp)</div>
+              <div class="value" id="kpi-b1">6640.71</div>
+            </div>
+            <div class="k">
+              <div class="label">R²</div>
+              <div class="value" id="kpi-r2">0.3937</div>
+            </div>
+            <div class="k">
+              <div class="label">RMSE</div>
+              <div class="value" id="kpi-rmse">1507.322</div>
+            </div>
+          </div>
+
+          <h3 style="margin-top:14px;">Ajustados, residuos y ortogonalidad</h3>
+          <p>
+            Calculamos <strong>ŷ = Xβ̂</strong> y <strong>e = y − ŷ</strong>. Para verificar el resultado OLS,
+            comprobamos que <strong>X′e ≈ 0</strong> (residuos ortogonales al espacio columna de X).
+
+            
+          </p>
+
+          <pre><code>
+y_hat <- as.vector(X %*% beta_hat)
+e <- y - y_hat
+
+Xe <- t(X) %*% e
+cat("\n--- Verificación de ortogonalidad (X' e) ---\n")
+print(round(Xe, 6))
+          </code></pre>
+<div class="table-wrap">
+    <table class="nice-table" aria-label="Tabla de verificación X transpuesta por e">
+      <thead>
+        <tr>
+          <th>Componente</th>
+          <th style="text-align:right;">Valor (Xᵀe)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Intercepto</td>
+          <td style="text-align:right;"><code>0</code></td>
+        </tr>
+        <tr>
+          <td>temp</td>
+          <td style="text-align:right;"><code>0</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+          <p>Ortogonalidad (condición OLS): Se verificó que 
+𝑋
+⊤
+𝑒
+≈
+0.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- TAB 4: GRÁFICOS (subpestañas) -->
+    <!-- ===================================================== -->
+    <section id="tab-plots" class="panel" role="tabpanel" aria-label="Gráficos">
+      <div class="card">
+        <h3>Gráficos de diagnóstico y ajuste</h3>
+
+        <!-- Subtabs de gráficos -->
+        <nav class="subtabs" role="tablist" aria-label="Gráficos">
+          <button class="subtab-btn" role="tab" aria-selected="true"  data-subtab="p1">y vs x + recta</button>
+          <button class="subtab-btn" role="tab" aria-selected="false" data-subtab="p2">Residuos vs x</button>
+        </nav>
+
+        <!-- Panel 1 -->
+        <div id="p1" class="subpanel active">
+          <figure class="img-wrap">
+            <!-- Asegúrate de tener este PNG en la misma carpeta que el HTML -->
+            <img src="01_dispersion_y_vs_temp.png" alt="Dispersión y vs x con recta ajustada"
+                 data-zoom-title="y vs x con recta ajustada (OLS)" />
+            <figcaption>
+              <strong>Interpretación:</strong> relación entre temperatura (x) y demanda (y). La línea corresponde al ajuste OLS.
+              <!-- TODO: completa con tu análisis (tendencia, dispersión, posibles no-linealidades) -->
+            </figcaption>
+          </figure>
+        </div>
+
+        <!-- Panel 2 -->
+        <div id="p2" class="subpanel">
+          <figure class="img-wrap">
+            <img src="02_residuos_vs_temp.png" alt="Residuos vs temperatura"
+                 data-zoom-title="Residuos vs x (temp)" />
+            <figcaption>
+              <strong>Interpretación:</strong> diagnóstico de homocedasticidad y forma funcional.
+              <!-- TODO: completa con tu análisis -->
+            </figcaption>
+          </figure>
+        </div>
+
+        <!-- Panel 3 -->
+        <div id="p3" class="subpanel">
+          <figure class="img-wrap">
+            <img src="03_residuos_vs_yhat.png" alt="Residuos vs valores ajustados"
+                 data-zoom-title="Residuos vs ŷ" />
+            <figcaption>
+              <strong>Interpretación:</strong> residuos frente a ajustados para detectar heterocedasticidad, outliers y falta de linealidad.
+              <!-- TODO: completa con tu análisis -->
+            </figcaption>
+          </figure>
+        </div>
+
+        <p class="footer-note">
+          
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal / Lightbox -->
+  <div class="modal" id="imgModal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-label="Imagen ampliada">
+      <div class="modal-bar">
+        <div class="left" id="modalTitle">Vista ampliada</div>
+        <button id="closeModal" type="button" aria-label="Cerrar">Cerrar ✕</button>
+      </div>
+      <div class="modal-body">
+        <img id="modalImg" src="" alt="Imagen ampliada" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Tabs principales
+    const tabButtons = document.querySelectorAll(".tab-btn");
+    const panels = document.querySelectorAll(".panel");
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        tabButtons.forEach(b => b.setAttribute("aria-selected", "false"));
+        btn.setAttribute("aria-selected", "true");
+
+        const target = btn.getAttribute("data-tab");
+        panels.forEach(p => p.classList.remove("active"));
+        document.getElementById(target).classList.add("active");
+
+        // Al cambiar de tab, scroll suave al contenido
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+
+    // Subtabs de gráficos
+    const subtabButtons = document.querySelectorAll(".subtab-btn");
+    const subpanels = document.querySelectorAll(".subpanel");
+
+    subtabButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        subtabButtons.forEach(b => b.setAttribute("aria-selected","false"));
+        btn.setAttribute("aria-selected","true");
+
+        const target = btn.getAttribute("data-subtab");
+        subpanels.forEach(p => p.classList.remove("active"));
+        document.getElementById(target).classList.add("active");
+      });
+    });
+
+    // Lightbox para imágenes
+    const modal = document.getElementById("imgModal");
+    const modalImg = document.getElementById("modalImg");
+    const modalTitle = document.getElementById("modalTitle");
+    const closeModalBtn = document.getElementById("closeModal");
+
+    function openModal(src, title){
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      modalImg.src = src;
+      modalTitle.textContent = title || "Vista ampliada";
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeModal(){
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      modalImg.src = "";
+      document.body.style.overflow = "";
+    }
+
+    document.querySelectorAll("img[data-zoom-title]").forEach(img => {
+      img.addEventListener("click", () => {
+        openModal(img.getAttribute("src"), img.getAttribute("data-zoom-title"));
+      });
+    });
+
+    closeModalBtn.addEventListener("click", closeModal);
+
+    // Cerrar al hacer clic fuera del contenido
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    // Cerrar con ESC
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.classList.contains("open")) closeModal();
+    });
+  </script>
+</body>
+</html>
